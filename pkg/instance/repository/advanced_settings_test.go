@@ -67,6 +67,8 @@ func TestAdvancedSettingsJSONPresence(t *testing.T) {
 		{"all_false", `{"alwaysOnline":false,"rejectCall":false,"readMessages":false,"ignoreGroups":false,"ignoreStatus":false}`, map[string]interface{}{
 			"always_online": false, "reject_call": false, "read_messages": false, "ignore_groups": false, "ignore_status": false,
 		}},
+		{"ignore_newsletters_on", `{"ignoreNewsletters":true}`, map[string]interface{}{"ignore_newsletters": true}},
+		{"ignore_newsletters_off", `{"ignoreNewsletters":false}`, map[string]interface{}{"ignore_newsletters": false}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

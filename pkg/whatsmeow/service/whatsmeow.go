@@ -596,6 +596,13 @@ func (w whatsmeowService) StartClient(cd *ClientData) {
 		}
 	}
 
+	// Port of upstream PR #230: DeviceProps.Version is not sent in the handshake; only
+	// whatsmeow's global waVersion (store.SetWAVersion) is, so apply it there too.
+	w.applyHandshakeVersion(cd.Instance.Id, waVersionFloor, false)
+	if version.Major != 0 {
+		w.applyHandshakeVersion(cd.Instance.Id, version, w.config.WhatsappVersionMajor != 0)
+	}
+
 	// 🔒 FIX: Sempre criar logger, mesmo que WaDebug esteja vazio
 	// Usar "INFO" como nível mínimo para garantir que logs importantes apareçam
 	minLevel := w.config.WaDebug
@@ -1567,6 +1574,11 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			return
 		}
 
+		// KRIONIX: ignore WhatsApp channels (@newsletter), per instance or globally.
+		if shouldIgnoreNewsletter(mycli.config.EventIgnoreNewsletter, mycli.Instance.IgnoreNewsletters, evt.Info.Chat) {
+			return
+		}
+
 		// Decrypt with the owning session before changing the wire JIDs.
 		decryptFailed, err := prepareIncomingMessageEdit(context.Background(), mycli.WAClient, evt)
 		if err != nil {
@@ -1658,6 +1670,13 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			return
 		}
 
+		// KRIONIX: types with no displayable content (and edits that could not be
+		// decrypted) are not forwarded unless EVENT_EMIT_UNSUPPORTED_MESSAGES=true.
+		if !mycli.config.EventEmitUnsupportedMessages && isUnsupportedMessage(parsedMessageType, decryptFailed) {
+			mycli.loggerWrapper.GetLogger(mycli.userID).LogInfo("[%s] Message %s not forwarded: unsupported type %q (decryptFailed=%t)", mycli.userID, evt.Info.ID, parsedMessageType, decryptFailed)
+			return
+		}
+
 		if parsedMessageType == "edit" {
 			evt.IsEdit = true
 		}
@@ -1687,6 +1706,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		}
 
 		annotateMessageAction(dataMap, evt, decryptFailed)
+		annotateChatType(dataMap, evt.Info.Chat)
 
 		if validDestJID != nil {
 			// Expose the real destination of an outbound message sent from a
@@ -2176,6 +2196,11 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			return
 		}
 
+		// KRIONIX: ignore WhatsApp channels (@newsletter), per instance or globally.
+		if shouldIgnoreNewsletter(mycli.config.EventIgnoreNewsletter, mycli.Instance.IgnoreNewsletters, evt.Chat) {
+			return
+		}
+
 		mycli.loggerWrapper.GetLogger(mycli.userID).LogInfo("[%s] Receipt received with ID: %s from %s with type %s", mycli.userID, evt.MessageIDs[0], utils.MaskID(evt.SourceString()), evt.Type)
 
 		if evt.Type == types.ReceiptTypeRead || evt.Type == types.ReceiptTypeReadSelf {
@@ -2548,10 +2573,21 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		if evt.UnavailableType == "view_once" {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Undecryptable message received view_once: %s", mycli.userID, evt.Info.ID)
 
+			// KRIONIX: same channel filter and chat flags as regular messages.
+			if shouldIgnoreNewsletter(mycli.config.EventIgnoreNewsletter, mycli.Instance.IgnoreNewsletters, evt.Info.Chat) {
+				return
+			}
+
 			doWebhook = true
 			postMap["event"] = "Message"
 
-			postMap["data"] = evt
+			var undecryptableData map[string]interface{}
+			if err == nil && json.Unmarshal(jsonEvt, &undecryptableData) == nil {
+				annotateChatType(undecryptableData, evt.Info.Chat)
+				postMap["data"] = undecryptableData
+			} else {
+				postMap["data"] = evt
+			}
 		} else if strings.HasPrefix(evt.Info.ID, "66") || strings.HasPrefix(evt.Info.ID, "67") {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] ID 66 or 67 found, reconnecting client", mycli.userID)
 			mycli.WAClient.Disconnect()

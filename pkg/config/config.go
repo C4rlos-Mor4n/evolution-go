@@ -69,8 +69,11 @@ type Config struct {
 	NatsGlobalEvents     []string
 	EventIgnoreGroup     bool
 	EventIgnoreStatus    bool
-	QrcodeMaxCount       int
-	CheckUserExists      bool
+	// KRIONIX: EVENT_IGNORE_NEWSLETTER / EVENT_EMIT_UNSUPPORTED_MESSAGES
+	EventIgnoreNewsletter        bool
+	EventEmitUnsupportedMessages bool
+	QrcodeMaxCount               int
+	CheckUserExists              bool
 
 	// Auth (whatsmeow store) database pool, shared by every instance
 	AuthDBMaxOpenConns int
@@ -288,6 +291,8 @@ func Load() *Config {
 
 	eventIgnoreGroup := os.Getenv(config_env.EVENT_IGNORE_GROUP)
 	eventIgnoreStatus := os.Getenv(config_env.EVENT_IGNORE_STATUS)
+	eventIgnoreNewsletter := os.Getenv(config_env.EVENT_IGNORE_NEWSLETTER)
+	eventEmitUnsupported := os.Getenv(config_env.EVENT_EMIT_UNSUPPORTED_MESSAGES)
 	qrcodeMaxCount := os.Getenv(config_env.QRCODE_MAX_COUNT)
 	checkUserExists := os.Getenv(config_env.CHECK_USER_EXISTS)
 
@@ -372,55 +377,57 @@ func Load() *Config {
 	}
 
 	config := &Config{
-		PostgresAuthDB:       postgresAuthDB,
-		postgresUsersDB:      postgresUsersDB,
-		DatabaseSaveMessages: databaseSaveMessages == "true",
-		GlobalApiKey:         globalApiKey,
-		WaDebug:              waDebug,
-		LogType:              logType,
-		WebhookFiles:         webhookFiles == "true",
-		ConnectOnStartup:     connectOnStartup == "true",
-		OsName:               osName,
-		AmqpUrl:              amqpUrl,
-		AmqpGlobalEnabled:    amqpGlobalEnabled == "true",
-		WebhookUrl:           webhookUrl,
-		ClientName:           clientName,
-		ApiAudioConverter:    apiAudioConverter,
-		ApiAudioConverterKey: apiAudioConverterKey,
-		PostgresHost:         postgresHost,
-		PostgresPort:         postgresPort,
-		PostgresUser:         postgresUser,
-		PostgresPassword:     postgresPassword,
-		PostgresDB:           postgresDB,
-		WhatsappVersionMajor: major,
-		WhatsappVersionMinor: minor,
-		WhatsappVersionPatch: patch,
-		ProxyProtocol:        proxyProtocol,
-		ProxyHost:            proxyHost,
-		ProxyPort:            proxyPort,
-		ProxyUsername:        proxyUsername,
-		ProxyPassword:        proxyPassword,
-		EventIgnoreGroup:     eventIgnoreGroup == "true",
-		EventIgnoreStatus:    eventIgnoreStatus == "true",
-		QrcodeMaxCount:       qrMaxCount,
-		AuthDBMaxOpenConns:   authMaxOpen,
-		AuthDBMaxIdleConns:   authMaxIdle,
-		AuthDBInitTimeout:    time.Duration(authInitTimeoutSec) * time.Second,
-		CheckUserExists:      checkUserExists != "false", // Default true, set to false to disable
-		RerequestFromPhone:   rerequestFromPhone == "true",
-		CallsEnabled:         callsEnabled == "true",
-		CallsLogLevel:        os.Getenv(config_env.CALLS_LOG_LEVEL),
-		CallsEarlyMedia:      os.Getenv(config_env.CALLS_EARLY_MEDIA) != "false",
-		AmqpGlobalEvents:     amqpGlobalEvents,
-		AmqpSpecificEvents:   amqpSpecificEvents,
-		NatsUrl:              natsUrl,
-		NatsGlobalEnabled:    natsGlobalEnabled == "true",
-		NatsGlobalEvents:     natsGlobalEvents,
-		LogMaxSize:           logMaxSize,
-		LogMaxBackups:        logMaxBackups,
-		LogMaxAge:            logMaxAge,
-		LogDirectory:         logDirectory,
-		LogCompress:          logCompress,
+		PostgresAuthDB:               postgresAuthDB,
+		postgresUsersDB:              postgresUsersDB,
+		DatabaseSaveMessages:         databaseSaveMessages == "true",
+		GlobalApiKey:                 globalApiKey,
+		WaDebug:                      waDebug,
+		LogType:                      logType,
+		WebhookFiles:                 webhookFiles == "true",
+		ConnectOnStartup:             connectOnStartup == "true",
+		OsName:                       osName,
+		AmqpUrl:                      amqpUrl,
+		AmqpGlobalEnabled:            amqpGlobalEnabled == "true",
+		WebhookUrl:                   webhookUrl,
+		ClientName:                   clientName,
+		ApiAudioConverter:            apiAudioConverter,
+		ApiAudioConverterKey:         apiAudioConverterKey,
+		PostgresHost:                 postgresHost,
+		PostgresPort:                 postgresPort,
+		PostgresUser:                 postgresUser,
+		PostgresPassword:             postgresPassword,
+		PostgresDB:                   postgresDB,
+		WhatsappVersionMajor:         major,
+		WhatsappVersionMinor:         minor,
+		WhatsappVersionPatch:         patch,
+		ProxyProtocol:                proxyProtocol,
+		ProxyHost:                    proxyHost,
+		ProxyPort:                    proxyPort,
+		ProxyUsername:                proxyUsername,
+		ProxyPassword:                proxyPassword,
+		EventIgnoreGroup:             eventIgnoreGroup == "true",
+		EventIgnoreStatus:            eventIgnoreStatus == "true",
+		EventIgnoreNewsletter:        eventIgnoreNewsletter == "true",
+		EventEmitUnsupportedMessages: eventEmitUnsupported == "true",
+		QrcodeMaxCount:               qrMaxCount,
+		AuthDBMaxOpenConns:           authMaxOpen,
+		AuthDBMaxIdleConns:           authMaxIdle,
+		AuthDBInitTimeout:            time.Duration(authInitTimeoutSec) * time.Second,
+		CheckUserExists:              checkUserExists != "false", // Default true, set to false to disable
+		RerequestFromPhone:           rerequestFromPhone == "true",
+		CallsEnabled:                 callsEnabled == "true",
+		CallsLogLevel:                os.Getenv(config_env.CALLS_LOG_LEVEL),
+		CallsEarlyMedia:              os.Getenv(config_env.CALLS_EARLY_MEDIA) != "false",
+		AmqpGlobalEvents:             amqpGlobalEvents,
+		AmqpSpecificEvents:           amqpSpecificEvents,
+		NatsUrl:                      natsUrl,
+		NatsGlobalEnabled:            natsGlobalEnabled == "true",
+		NatsGlobalEvents:             natsGlobalEvents,
+		LogMaxSize:                   logMaxSize,
+		LogMaxBackups:                logMaxBackups,
+		LogMaxAge:                    logMaxAge,
+		LogDirectory:                 logDirectory,
+		LogCompress:                  logCompress,
 	}
 
 	minioEnabled := os.Getenv(config_env.MINIO_ENABLED) == "true"

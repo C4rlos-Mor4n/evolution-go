@@ -37,6 +37,8 @@ type Instance struct {
 	ReadMessages  bool   `json:"readMessages" gorm:"default:false"`
 	IgnoreGroups  bool   `json:"ignoreGroups" gorm:"default:false"`
 	IgnoreStatus  bool   `json:"ignoreStatus" gorm:"default:false"`
+	// IgnoreNewsletters (KRIONIX): drop events from WhatsApp channels (@newsletter).
+	IgnoreNewsletters bool `json:"ignoreNewsletters" gorm:"default:false"`
 
 	// Calling (KRIONIX): answer inbound WhatsApp calls of this instance through
 	// meowcaller (also needs CALLS_ENABLED=true). Off by default; only the global
@@ -55,6 +57,8 @@ type AdvancedSettings struct {
 	ReadMessages  *bool   `json:"readMessages"`
 	IgnoreGroups  *bool   `json:"ignoreGroups"`
 	IgnoreStatus  *bool   `json:"ignoreStatus"`
+	// IgnoreNewsletters (KRIONIX): drop events from WhatsApp channels (@newsletter).
+	IgnoreNewsletters *bool `json:"ignoreNewsletters"`
 	// CallsEnabled is reported by GET; an instance-token PUT may only echo the
 	// current value (changing it needs the global API key).
 	CallsEnabled *bool `json:"callsEnabled"`

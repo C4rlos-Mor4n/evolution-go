@@ -123,6 +123,22 @@ Imágenes con estas mejoras (rc2, Docker Hub, públicas, linux/amd64):
 - `docker.io/c4rlosmor4n/evolution-go-krionix:0.7.2-community.1-rc2@sha256:57b167fd916484fe2cb1b2a9a5a32ad376ab7ff4737a974fe69d184c43858ebc` (tag git `0.7.2-community.1-rc2` → `fc33cef`)
 - `docker.io/c4rlosmor4n/evolution-go-krionix:0.7.2-community.1-whatsmeow-rc2@sha256:944332690e879caaf5d178869283a020a1c6ea7d16533cee1560fb69d63a024f` (tag git `0.7.2-community.1-whatsmeow-rc2` → `531d4d5`)
 
+## Canales, mensajes sin contenido y versión del handshake (sobre `calls-rc8`)
+
+Rama `krionix/newsletter-filter-0.7.2`, creada desde el tag `0.7.2-community.1-calls-rc8` (`1106c7b`).
+
+Motivo: en producción, un número que seguía un canal de WhatsApp recibía en la plataforma un chat `120363414420215202` lleno de burbujas vacías. El canal publicaba un sticker por minuto y llegaba como `Message` con `Info.Chat = …@newsletter`. El fork no tenía forma de filtrar canales y además reenviaba tipos de mensaje sin contenido mostrable.
+
+| Cambio | Detalle |
+|---|---|
+| `ignoreNewsletters` (por instancia) | Nuevo campo en el modelo, en `advancedSettings` de `/instance/create` y en `GET`/`PUT /instance/:id/advanced-settings` (parcial, como los demás). La columna `ignore_newsletters` (bool, por defecto `false`) la crea el `AutoMigrate` de arranque. Descarta `Message`, `Receipt` y los view-once no descifrables de chats `@newsletter`. |
+| `EVENT_IGNORE_NEWSLETTER=true` (global) | Lo mismo para todas las instancias. |
+| `chatType`, `isGroup`, `isNewsletter` | Claves nuevas en el primer nivel de `data` en el evento `Message`. `chatType` toma los valores `user` (`@s.whatsapp.net` o `@lid`), `group`, `newsletter`, `status`, `broadcast` u `other`. `isGroup` solo es `true` para `@g.us`; `Info.IsGroup` no cambia. |
+| Mensajes sin contenido mostrable | Ya no se emiten al webhook los tipos `unknown`, `placeholder`, `keep in chat`, `message history bundle`, `encrypted reaction`, `encrypted comment`, `secret encrypted` ni las ediciones que no se pudieron descifrar (`decryptFailed`). Con `EVENT_EMIT_UNSUPPORTED_MESSAGES=true` vuelven a emitirse como antes. |
+| Port de upstream #230 | `store.SetWAVersion` con la versión de WhatsApp Web (o con `WHATSAPP_VERSION_*`) y un piso de `2.3000.1052556849`. Nunca baja de versión, salvo cuando se configura a mano. El whatsmeow fijado (`28bfe53`) mandaba `2.3000.1046691727` en el handshake porque `DeviceProps.Version` no viaja ahí. |
+
+Cambio de contrato: los consumidores que dependían de recibir ediciones no descifradas (`decryptFailed: true`) tienen que activar `EVENT_EMIT_UNSUPPORTED_MESSAGES=true`.
+
 ## Pendiente / conocido
 
 - **QA real pendiente:**

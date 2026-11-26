@@ -212,6 +212,9 @@ func (i instances) Create(data *CreateStruct) (*instance_model.Instance, error) 
 		if data.AdvancedSettings.IgnoreStatus != nil {
 			instance.IgnoreStatus = *data.AdvancedSettings.IgnoreStatus
 		}
+		if data.AdvancedSettings.IgnoreNewsletters != nil {
+			instance.IgnoreNewsletters = *data.AdvancedSettings.IgnoreNewsletters
+		}
 		// /instance/create is global-API-key only, so an explicit callsEnabled here is
 		// an administrative decision (audited like the calling switch).
 		if data.AdvancedSettings.CallsEnabled != nil && *data.AdvancedSettings.CallsEnabled {

@@ -193,7 +193,7 @@ func (i *instanceRepository) GetAdvancedSettings(instanceId string) (*instance_m
 	}
 
 	var instance instance_model.Instance
-	err := i.db.Select("always_online, reject_call, msg_reject_call, read_messages, ignore_groups, ignore_status, calls_enabled").
+	err := i.db.Select("always_online, reject_call, msg_reject_call, read_messages, ignore_groups, ignore_status, ignore_newsletters, calls_enabled").
 		Where("id = ?", instanceId).First(&instance).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -203,13 +203,14 @@ func (i *instanceRepository) GetAdvancedSettings(instanceId string) (*instance_m
 	}
 
 	settings := &instance_model.AdvancedSettings{
-		AlwaysOnline:  instance_model.BoolPtr(instance.AlwaysOnline),
-		RejectCall:    instance_model.BoolPtr(instance.RejectCall),
-		MsgRejectCall: &instance.MsgRejectCall,
-		ReadMessages:  instance_model.BoolPtr(instance.ReadMessages),
-		IgnoreGroups:  instance_model.BoolPtr(instance.IgnoreGroups),
-		IgnoreStatus:  instance_model.BoolPtr(instance.IgnoreStatus),
-		CallsEnabled:  instance_model.BoolPtr(instance.CallsEnabled),
+		AlwaysOnline:      instance_model.BoolPtr(instance.AlwaysOnline),
+		RejectCall:        instance_model.BoolPtr(instance.RejectCall),
+		MsgRejectCall:     &instance.MsgRejectCall,
+		ReadMessages:      instance_model.BoolPtr(instance.ReadMessages),
+		IgnoreGroups:      instance_model.BoolPtr(instance.IgnoreGroups),
+		IgnoreStatus:      instance_model.BoolPtr(instance.IgnoreStatus),
+		IgnoreNewsletters: instance_model.BoolPtr(instance.IgnoreNewsletters),
+		CallsEnabled:      instance_model.BoolPtr(instance.CallsEnabled),
 	}
 
 	return settings, nil
@@ -258,6 +259,9 @@ func buildAdvancedSettingsUpdates(settings *instance_model.AdvancedSettings) map
 	}
 	if settings.IgnoreStatus != nil {
 		updates["ignore_status"] = *settings.IgnoreStatus
+	}
+	if settings.IgnoreNewsletters != nil {
+		updates["ignore_newsletters"] = *settings.IgnoreNewsletters
 	}
 	if settings.MsgRejectCall != nil {
 		updates["msg_reject_call"] = *settings.MsgRejectCall

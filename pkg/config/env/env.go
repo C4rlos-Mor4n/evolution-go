@@ -47,7 +47,12 @@ const (
 	NATS_GLOBAL_EVENTS      = "NATS_GLOBAL_EVENTS"
 	EVENT_IGNORE_GROUP      = "EVENT_IGNORE_GROUP"
 	EVENT_IGNORE_STATUS     = "EVENT_IGNORE_STATUS"
-	QRCODE_MAX_COUNT        = "QRCODE_MAX_COUNT"
+	// KRIONIX: drop WhatsApp channel (@newsletter) events for every instance.
+	EVENT_IGNORE_NEWSLETTER = "EVENT_IGNORE_NEWSLETTER"
+	// KRIONIX: "true" re-enables webhook emission of message types with no displayable
+	// content (unknown, placeholder, keep in chat, ...). Default: not emitted.
+	EVENT_EMIT_UNSUPPORTED_MESSAGES = "EVENT_EMIT_UNSUPPORTED_MESSAGES"
+	QRCODE_MAX_COUNT                = "QRCODE_MAX_COUNT"
 
 	// Auth (whatsmeow store) database pool
 	POSTGRES_AUTH_MAX_OPEN_CONNS = "POSTGRES_AUTH_MAX_OPEN_CONNS"

@@ -124,6 +124,9 @@ func TestIncomingEditFailuresAreForwardedWithoutPanic(t *testing.T) {
 			}
 			wire := proto.Clone(event.Message)
 			handler, capture := editHandlerFixture(t, client)
+			// KRIONIX: failed edits are withheld by default; the encrypted envelope is
+			// only forwarded when EVENT_EMIT_UNSUPPORTED_MESSAGES=true.
+			handler.config.EventEmitUnsupportedMessages = true
 			handler.myEventHandler(event)
 			data := capturedEditWebhook(t, capture)
 			if data["IsEdit"] != true || data["messageType"] != "edit" || data["decryptFailed"] != true {
@@ -190,6 +193,39 @@ func TestIncomingRevokeAndOrdinaryMessageClassification(t *testing.T) {
 			}
 			if !proto.Equal(wire, event.Message) {
 				t.Fatal("original plaintext was changed")
+			}
+		})
+	}
+}
+
+// KRIONIX: by default an edit that could not be decrypted is not forwarded (it would
+// only carry the encrypted envelope), and handling it must still not panic.
+func TestIncomingEditFailuresAreWithheldByDefault(t *testing.T) {
+	for _, mode := range []string{"no_client", "bad_mac", "group_bad_mac"} {
+		t.Run(mode, func(t *testing.T) {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					t.Fatalf("incoming edit panicked: %v", recovered)
+				}
+			}()
+			info := editTestInfo()
+			if strings.HasPrefix(mode, "group_") {
+				info.Chat = types.NewJID("group", types.GroupServer)
+				info.IsGroup = true
+			}
+			event, client := encryptedEditFixture(t, info, marshalEditFixture(t, editTestProtocol("edited")))
+			switch mode {
+			case "no_client":
+				client = nil
+			case "bad_mac", "group_bad_mac":
+				event.Message.SecretEncryptedMessage.EncPayload[0] ^= 0xff
+			}
+			handler, capture := editHandlerFixture(t, client)
+			handler.myEventHandler(event)
+			select {
+			case <-capture.done:
+				t.Fatal("failed edit was forwarded without EVENT_EMIT_UNSUPPORTED_MESSAGES")
+			case <-time.After(300 * time.Millisecond):
 			}
 		})
 	}
