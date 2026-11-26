@@ -127,6 +127,9 @@ Imágenes con estas mejoras (rc2, Docker Hub, públicas, linux/amd64):
 
 Rama `krionix/newsletter-filter-0.7.2`, creada desde el tag `0.7.2-community.1-calls-rc8` (`1106c7b`).
 
+Imagen publicada (Docker Hub, pública, linux/amd64), tag git `0.7.2-community.1-calls-rc9` → `0068db9`:
+`docker.io/c4rlosmor4n/evolution-go-krionix:0.7.2-community.1-calls-rc9@sha256:c77ffe4f1aea171c32450afc0aa720e7becd5fc1b486afaccb1b53c1e261bf45`
+
 Motivo: en producción, un número que seguía un canal de WhatsApp recibía en la plataforma un chat `120363414420215202` lleno de burbujas vacías. El canal publicaba un sticker por minuto y llegaba como `Message` con `Info.Chat = …@newsletter`. El fork no tenía forma de filtrar canales y además reenviaba tipos de mensaje sin contenido mostrable.
 
 | Cambio | Detalle |
