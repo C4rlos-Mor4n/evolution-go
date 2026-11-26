@@ -1707,6 +1707,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 
 		annotateMessageAction(dataMap, evt, decryptFailed)
 		annotateChatType(dataMap, evt.Info.Chat)
+		moveOwnerPushName(dataMap)
 
 		if validDestJID != nil {
 			// Expose the real destination of an outbound message sent from a
@@ -2584,6 +2585,7 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 			var undecryptableData map[string]interface{}
 			if err == nil && json.Unmarshal(jsonEvt, &undecryptableData) == nil {
 				annotateChatType(undecryptableData, evt.Info.Chat)
+				moveOwnerPushName(undecryptableData)
 				postMap["data"] = undecryptableData
 			} else {
 				postMap["data"] = evt

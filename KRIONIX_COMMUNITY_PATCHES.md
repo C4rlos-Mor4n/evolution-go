@@ -123,7 +123,7 @@ Imágenes con estas mejoras (rc2, Docker Hub, públicas, linux/amd64):
 - `docker.io/c4rlosmor4n/evolution-go-krionix:0.7.2-community.1-rc2@sha256:57b167fd916484fe2cb1b2a9a5a32ad376ab7ff4737a974fe69d184c43858ebc` (tag git `0.7.2-community.1-rc2` → `fc33cef`)
 - `docker.io/c4rlosmor4n/evolution-go-krionix:0.7.2-community.1-whatsmeow-rc2@sha256:944332690e879caaf5d178869283a020a1c6ea7d16533cee1560fb69d63a024f` (tag git `0.7.2-community.1-whatsmeow-rc2` → `531d4d5`)
 
-## Canales, mensajes sin contenido y versión del handshake (sobre `calls-rc8`)
+## Canales, mensajes sin contenido, nombre propio y versión del handshake (`calls-rc9`, sobre `calls-rc8`)
 
 Rama `krionix/newsletter-filter-0.7.2`, creada desde el tag `0.7.2-community.1-calls-rc8` (`1106c7b`).
 
@@ -135,9 +135,12 @@ Motivo: en producción, un número que seguía un canal de WhatsApp recibía en 
 | `EVENT_IGNORE_NEWSLETTER=true` (global) | Lo mismo para todas las instancias. |
 | `chatType`, `isGroup`, `isNewsletter` | Claves nuevas en el primer nivel de `data` en el evento `Message`. `chatType` toma los valores `user` (`@s.whatsapp.net` o `@lid`), `group`, `newsletter`, `status`, `broadcast` u `other`. `isGroup` solo es `true` para `@g.us`; `Info.IsGroup` no cambia. |
 | Mensajes sin contenido mostrable | Ya no se emiten al webhook los tipos `unknown`, `placeholder`, `keep in chat`, `message history bundle`, `encrypted reaction`, `encrypted comment`, `secret encrypted` ni las ediciones que no se pudieron descifrar (`decryptFailed`). Con `EVENT_EMIT_UNSUPPORTED_MESSAGES=true` vuelven a emitirse como antes. |
+| `ownerPushName` en mensajes propios | En `Message` con `Info.IsFromMe` (escrito desde el teléfono o desde otro dispositivo de la cuenta), whatsmeow pone en `Info.PushName` el nombre del dueño de la cuenta. Las plataformas que nombran al contacto con ese campo terminaban poniéndoles a los clientes el nombre del dueño. Ahora `Info.PushName` va vacío en esos mensajes, como en Evolution API (Node), y el nombre propio viaja en `data.ownerPushName`. Los mensajes entrantes no cambian. |
 | Port de upstream #230 | `store.SetWAVersion` con la versión de WhatsApp Web (o con `WHATSAPP_VERSION_*`) y un piso de `2.3000.1052556849`. Nunca baja de versión, salvo cuando se configura a mano. El whatsmeow fijado (`28bfe53`) mandaba `2.3000.1046691727` en el handshake porque `DeviceProps.Version` no viaja ahí. |
 
-Cambio de contrato: los consumidores que dependían de recibir ediciones no descifradas (`decryptFailed: true`) tienen que activar `EVENT_EMIT_UNSUPPORTED_MESSAGES=true`.
+Cambios de contrato:
+- Los consumidores que dependían de recibir ediciones no descifradas (`decryptFailed: true`) tienen que activar `EVENT_EMIT_UNSUPPORTED_MESSAGES=true`.
+- En los mensajes `IsFromMe`, `Info.PushName` llega vacío; el nombre propio está en `ownerPushName`.
 
 ## Pendiente / conocido
 

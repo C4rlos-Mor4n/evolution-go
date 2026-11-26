@@ -87,3 +87,28 @@ func TestIsUnsupportedMessage(t *testing.T) {
 		t.Error("an edit that failed to decrypt must not be forwarded")
 	}
 }
+
+func TestMoveOwnerPushName(t *testing.T) {
+	fromMe := map[string]interface{}{"Info": map[string]interface{}{"IsFromMe": true, "PushName": "Cesar Proaño Cevallos"}}
+	moveOwnerPushName(fromMe)
+	if fromMe["Info"].(map[string]interface{})["PushName"] != "" || fromMe["ownerPushName"] != "Cesar Proaño Cevallos" {
+		t.Fatalf("owner name not moved: %#v", fromMe)
+	}
+
+	inbound := map[string]interface{}{"Info": map[string]interface{}{"IsFromMe": false, "PushName": "María López"}}
+	moveOwnerPushName(inbound)
+	if inbound["Info"].(map[string]interface{})["PushName"] != "María López" {
+		t.Fatalf("contact name must be kept: %#v", inbound)
+	}
+	if _, exists := inbound["ownerPushName"]; exists {
+		t.Fatalf("ownerPushName must only be set for IsFromMe: %#v", inbound)
+	}
+
+	emptyName := map[string]interface{}{"Info": map[string]interface{}{"IsFromMe": true, "PushName": ""}}
+	moveOwnerPushName(emptyName)
+	if _, exists := emptyName["ownerPushName"]; exists {
+		t.Fatalf("empty owner name must not be emitted: %#v", emptyName)
+	}
+
+	moveOwnerPushName(map[string]interface{}{}) // no Info: must not panic
+}

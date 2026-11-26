@@ -230,3 +230,39 @@ func TestIncomingEditFailuresAreWithheldByDefault(t *testing.T) {
 		})
 	}
 }
+
+// KRIONIX: end to end through myEventHandler. A message typed on the owner's phone must
+// not carry the owner's name as Info.PushName (consumers name the contact after it), and
+// it must expose chatType/isGroup/isNewsletter.
+func TestFromMeMessageMovesOwnerPushName(t *testing.T) {
+	for _, fromMe := range []bool{true, false} {
+		info := types.MessageInfo{
+			ID: "plain-event", Type: "text", PushName: "Cesar Proaño Cevallos", Timestamp: time.Unix(1700000000, 0),
+			MessageSource: types.MessageSource{
+				Chat:     types.NewJID("593959925301", types.DefaultUserServer),
+				Sender:   types.NewJID("593959925301", types.DefaultUserServer),
+				IsFromMe: fromMe,
+			},
+		}
+		event := &events.Message{Info: info, Message: &waE2E.Message{Conversation: proto.String("hola")}}
+		handler, capture := editHandlerFixture(t, nil)
+		handler.myEventHandler(event)
+		data := capturedEditWebhook(t, capture)
+		gotInfo := data["Info"].(map[string]interface{})
+		if fromMe {
+			if gotInfo["PushName"] != "" || data["ownerPushName"] != "Cesar Proaño Cevallos" {
+				t.Fatalf("fromMe: owner name leaked as contact name: info=%v owner=%v", gotInfo["PushName"], data["ownerPushName"])
+			}
+		} else {
+			if gotInfo["PushName"] != "Cesar Proaño Cevallos" || data["ownerPushName"] != nil {
+				t.Fatalf("inbound: contact name changed: info=%v owner=%v", gotInfo["PushName"], data["ownerPushName"])
+			}
+		}
+		if data["chatType"] != "user" || data["isGroup"] != false || data["isNewsletter"] != false {
+			t.Fatalf("missing chat flags: %v", data)
+		}
+		if event.Info.PushName != "Cesar Proaño Cevallos" {
+			t.Fatal("shared whatsmeow event was modified")
+		}
+	}
+}

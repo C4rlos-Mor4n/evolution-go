@@ -45,6 +45,22 @@ func annotateChatType(dataMap map[string]interface{}, chat types.JID) {
 	dataMap["isNewsletter"] = chatType == chatTypeNewsletter
 }
 
+// moveOwnerPushName handles messages sent by the account itself (IsFromMe, e.g. typed
+// on the phone): whatsmeow fills Info.PushName with the sender's name, which is the
+// account owner. Consumers that name contacts after Info.PushName then gave customers
+// the owner's name. Like Evolution API (Node), Info.PushName is emptied for IsFromMe
+// and the owner's name moves to the top-level ownerPushName.
+func moveOwnerPushName(dataMap map[string]interface{}) {
+	info, ok := dataMap["Info"].(map[string]interface{})
+	if !ok || info["IsFromMe"] != true {
+		return
+	}
+	if name, ok := info["PushName"].(string); ok && name != "" {
+		dataMap["ownerPushName"] = name
+	}
+	info["PushName"] = ""
+}
+
 // shouldIgnoreNewsletter reports whether a channel (@newsletter) event must be dropped,
 // either globally (EVENT_IGNORE_NEWSLETTER) or for this instance (ignoreNewsletters).
 func shouldIgnoreNewsletter(globalIgnore, instanceIgnore bool, chat types.JID) bool {
