@@ -3,6 +3,12 @@
 **Do not use the image `0.7.3-community.1-calls-rc10`**: when a number is paired it still logs the whole instance (phone,
 webhook URL, token, proxy). `rc10.1` is the same code with that fixed.
 
+Image (Docker Hub, linux/amd64), git tag `0.7.3-community.1-calls-rc10.1` → `cb4de53`:
+
+```
+docker.io/c4rlosmor4n/evolution-go-krionix:0.7.3-community.1-calls-rc10.1@sha256:601e14ed0414da3d0d100db23baacfd79597eeea8392340bb01cca5be1a5e1a9
+```
+
 Base: tag `0.7.2-community.1-calls-rc9` (`0068db9`). Branch `krionix/calls-0.7.3-rc10`.
 
 ## What it includes
