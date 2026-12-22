@@ -2522,7 +2522,7 @@ func (s *sendService) SendMessage(instance *instance_model.Instance, msg *waE2E.
 		return nil, err
 	}
 
-	s.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Recipient validated: %s (Server: %s)", instance.Id, recipient.String(), recipient.Server)
+	s.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Recipient validated: %s (Server: %s)", instance.Id, utils.MaskID(recipient.String()), recipient.Server)
 
 	var message string
 	if data.Id == "" {
@@ -2992,7 +2992,7 @@ func (s *sendService) SendCarousel(data *CarouselStruct, instance *instance_mode
 	cards := make([]*waE2E.InteractiveMessage, len(data.Cards))
 	messageVersion := int32(1)
 
-	s.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Building carousel for %s with %d cards", instance.Id, recipient.String(), len(data.Cards))
+	s.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Building carousel for %s with %d cards", instance.Id, utils.MaskID(recipient.String()), len(data.Cards))
 
 	for i, card := range data.Cards {
 		// Each card MUST have both header and body for carousel to work

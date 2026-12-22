@@ -58,11 +58,11 @@ func (p *webhookProducer) sendWebhookWithRetry(url string, body []byte, maxRetri
 			p.loggerWrapper.GetLogger(userID).LogInfo("[%s] webhook sent successfully - host: %s, status: %d, response_bytes: %d", userID, webhookHost(url), statusCode, len(responseBody))
 			return
 		}
-		p.loggerWrapper.GetLogger(userID).LogWarn("[%s] webhook failed - url: %s, attempt: %d, error: %v", userID, url, i+1, err)
+		p.loggerWrapper.GetLogger(userID).LogWarn("[%s] webhook failed - host: %s, attempt: %d, error: %v", userID, webhookHost(url), i+1, redactWebhookError(err))
 
 		time.Sleep(retryInterval)
 	}
-	p.loggerWrapper.GetLogger(userID).LogError("[%s] webhook failed after maximum retries - url: %s", userID, url)
+	p.loggerWrapper.GetLogger(userID).LogError("[%s] webhook failed after maximum retries - host: %s", userID, webhookHost(url))
 }
 
 func (p *webhookProducer) sendWebhook(url string, body []byte, userID string) (error, []byte, int) {
@@ -105,4 +105,14 @@ func webhookHost(raw string) string {
 		return "invalid-url"
 	}
 	return u.Scheme + "://" + u.Host
+}
+
+// redactWebhookError drops the full URL that net/http puts in its errors (`Post "https://host/path?token=…": …`):
+// webhook paths and query strings often carry tokens. Only scheme://host is kept.
+func redactWebhookError(err error) error {
+	var urlErr *neturl.Error
+	if errors.As(err, &urlErr) {
+		return fmt.Errorf("%s %s: %w", urlErr.Op, webhookHost(urlErr.URL), urlErr.Err)
+	}
+	return err
 }

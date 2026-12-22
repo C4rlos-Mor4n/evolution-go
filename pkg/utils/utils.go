@@ -208,7 +208,7 @@ func ParseJID(arg string) (whatsmeow_types.JID, bool) {
 	}
 
 	if recipient.User == "" && !strings.Contains(jidString, "@broadcast") {
-		logger.LogError("Invalid JID. No user specified: %s", jidString)
+		logger.LogError("Invalid JID. No user specified: %s", MaskID(jidString))
 		return recipient, false
 	}
 

@@ -1586,6 +1586,13 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 				"[%s] Could not decrypt incoming message edit %s; forwarding encrypted envelope", mycli.userID, evt.Info.ID)
 		}
 
+		// KRIONIX: only the @lid came (no sender_pn): take the phone number from whatsmeow's LID store so the
+		// swap below runs as if WhatsApp had sent it. Unknown LIDs keep the current behaviour.
+		if fillSenderAltFromLIDStore(lidStoreOf(mycli.WAClient), &evt.Info) {
+			mycli.loggerWrapper.GetLogger(mycli.userID).LogInfo("[%s] Sender phone resolved from LID store - ID: %s, SenderAlt: %s",
+				mycli.userID, evt.Info.ID, utils.MaskID(evt.Info.SenderAlt.String()))
+		}
+
 		// Trata o caso especial onde Sender é @lid e SenderAlt é @s.whatsapp.net
 		// Neste caso, devemos inverter: Sender e Chat devem ser @s.whatsapp.net, SenderAlt deve ser @lid
 		senderStr := evt.Info.Sender.String()
@@ -1646,8 +1653,15 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 				}
 			} else if err != nil {
 				mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Failed to parse DestinationJID '%s': %v",
-					mycli.userID, evt.Info.DeviceSentMeta.DestinationJID, err)
+					mycli.userID, utils.MaskID(evt.Info.DeviceSentMeta.DestinationJID), err)
 			}
+		}
+
+		// KRIONIX: own message with only @lid addresses (no sender_pn / peer_recipient_pn): Sender and Chat get
+		// the stored phone numbers, SenderAlt and RecipientAlt keep the @lid.
+		if senderResolved, chatResolved := fillOwnFromLIDStore(lidStoreOf(mycli.WAClient), &evt.Info); senderResolved || chatResolved {
+			mycli.loggerWrapper.GetLogger(mycli.userID).LogInfo("[%s] Own message phone resolved from LID store - ID: %s, sender: %v, chat: %v (%s)",
+				mycli.userID, evt.Info.ID, senderResolved, chatResolved, utils.MaskID(evt.Info.Chat.String()))
 		}
 
 		// Auto-marca mensagens como lidas se configurado
@@ -1722,8 +1736,8 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 
 		if evt.Message.GetPollUpdateMessage() != nil {
 			fmt.Printf("[POLL DEBUG] 🎯 PollUpdateMessage detected!\n")
-			fmt.Printf("[POLL DEBUG] � BEFORE accessing evt.Info - Sender: %s, Server: %s\n", evt.Info.Sender.String(), evt.Info.Sender.Server)
-			fmt.Printf("[POLL DEBUG] 📍 BEFORE accessing evt.Info - SenderAlt: %s\n", evt.Info.SenderAlt.String())
+			fmt.Printf("[POLL DEBUG] � BEFORE accessing evt.Info - Sender: %s, Server: %s\n", utils.MaskID(evt.Info.Sender.String()), evt.Info.Sender.Server)
+			fmt.Printf("[POLL DEBUG] 📍 BEFORE accessing evt.Info - SenderAlt: %s\n", utils.MaskID(evt.Info.SenderAlt.String()))
 			fmt.Printf("[POLL DEBUG] �� mycli.WAClient is nil: %v\n", mycli.WAClient == nil)
 			if mycli.WAClient != nil {
 				fmt.Printf("[POLL DEBUG] ✅ mycli.WAClient is initialized: %s\n", mycli.WAClient.Store.ID)
@@ -2447,6 +2461,27 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		if err != nil {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Error updating instance: %s", mycli.Instance.Id, err)
 		}
+	case *events.ClientOutdated:
+		// KRIONIX: WhatsApp rejected this client version (405). whatsmeow stops without a Disconnected event and
+		// will not reconnect, so the instance used to stay "connected". Report it and mark it disconnected; a
+		// restart would fail the same way until the image (WhatsApp Web version) is updated.
+		doWebhook = true
+		postMap["event"] = "ClientOutdated"
+		waVersion := store.GetWAVersion().String()
+		postMap["data"] = map[string]interface{}{
+			"code":      int(events.ConnectFailureClientOutdated),
+			"reason":    "client outdated",
+			"waVersion": waVersion,
+		}
+		mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] WhatsApp rejected the client version (405, client outdated) - waVersion: %s", mycli.userID, waVersion)
+
+		mycli.userInfoCache.Delete(mycli.Instance.Token)
+		mycli.Instance.DisconnectReason = "client outdated (405)"
+		mycli.Instance.Connected = false
+		err := mycli.instanceRepository.UpdateConnected(mycli.Instance.Id, mycli.Instance.Connected, mycli.Instance.DisconnectReason)
+		if err != nil {
+			mycli.loggerWrapper.GetLogger(mycli.userID).LogError("[%s] Error updating instance: %s", mycli.Instance.Id, err)
+		}
 	case *events.Disconnected:
 		doWebhook = true
 		postMap["event"] = "Disconnected"
@@ -2565,10 +2600,9 @@ func (mycli *MyClient) myEventHandler(rawEvt interface{}) {
 		postMap["event"] = "NewsletterLeave"
 	case *events.UndecryptableMessage:
 		jsonEvt, err := json.Marshal(evt)
-		if err != nil {
-			mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Undecryptable message received: %s", mycli.userID, evt.Info.ID)
-		}
-		mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Undecryptable message received all: %+v", mycli.userID, string(jsonEvt))
+		// KRIONIX: never dump the whole event: it carries phone numbers, LIDs and the sender's name.
+		mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Undecryptable message received - ID: %s, Chat: %s, Sender: %s, unavailable: %q, decryptFail: %q",
+			mycli.userID, evt.Info.ID, utils.MaskID(evt.Info.Chat.String()), utils.MaskID(evt.Info.Sender.String()), evt.UnavailableType, evt.DecryptFailMode)
 
 		if evt.UnavailableType == "view_once" {
 			mycli.loggerWrapper.GetLogger(mycli.userID).LogWarn("[%s] Undecryptable message received view_once: %s", mycli.userID, evt.Info.ID)
@@ -2756,7 +2790,7 @@ func (w *whatsmeowService) CallWebhook(instance *instance_model.Instance, queueN
 			w.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Event received of type %s", instance.Id, eventType)
 			w.sendToQueueOrWebhook(instance, queueName, jsonData)
 		}
-	case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
+	case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "ClientOutdated", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
 		if contains(subscriptions, "CONNECTION") {
 			w.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Event received of type %s", instance.Id, eventType)
 			w.sendToQueueOrWebhook(instance, queueName, jsonData)
@@ -3049,7 +3083,7 @@ func (w *whatsmeowService) SendToGlobalQueues(eventType string, payload []byte, 
 				globalEventType = "CHAT_PRESENCE"
 			case "CallOffer", "CallAccept", "CallTerminate", "CallOfferNotice", "CallRelayLatency":
 				globalEventType = "CALL"
-			case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
+			case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "ClientOutdated", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
 				globalEventType = "CONNECTION"
 			case "LabelEdit", "LabelAssociationChat", "LabelAssociationMessage":
 				globalEventType = "LABEL"
@@ -3111,7 +3145,7 @@ func (w *whatsmeowService) SendToGlobalQueues(eventType string, payload []byte, 
 			globalEventType = "CHAT_PRESENCE"
 		case "CallOffer", "CallAccept", "CallTerminate", "CallOfferNotice", "CallRelayLatency":
 			globalEventType = "CALL"
-		case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
+		case "Connected", "PairSuccess", "TemporaryBan", "LoggedOut", "ConnectFailure", "ClientOutdated", "Disconnected", "KeepAliveTimeout", "KeepAliveRestored":
 			globalEventType = "CONNECTION"
 		case "LabelEdit", "LabelAssociationChat", "LabelAssociationMessage":
 			globalEventType = "LABEL"

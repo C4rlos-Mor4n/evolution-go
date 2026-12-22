@@ -282,10 +282,10 @@ func BuildPollVoteFromEvent(
 	voterJid := voteInfo.Sender.String()
 
 	fmt.Printf("[POLL DEBUG] ==========================================\n")
-	fmt.Printf("[POLL DEBUG] Voter JID: %s\n", voterJid)
+	fmt.Printf("[POLL DEBUG] Voter JID: %s\n", utils.MaskID(voterJid))
 	fmt.Printf("[POLL DEBUG] Sender.Server: %s\n", voteInfo.Sender.Server)
-	fmt.Printf("[POLL DEBUG] Sender.User: %s\n", voteInfo.Sender.User)
-	fmt.Printf("[POLL DEBUG] FINAL voterPhone: %s\n", voterPhone)
+	fmt.Printf("[POLL DEBUG] Sender.User: %s\n", utils.MaskID(voteInfo.Sender.User))
+	fmt.Printf("[POLL DEBUG] FINAL voterPhone: %s\n", utils.MaskID(voterPhone))
 	fmt.Printf("[POLL DEBUG] ==========================================\n")
 
 	return &model.PollVote{
