@@ -1,4 +1,7 @@
-# Krionix 0.7.2-community.1-calls-rc10 (0.7.3 + calls)
+# Krionix 0.7.3-community.1-calls-rc10.1 (0.7.3 + calls)
+
+**Do not use the image `0.7.3-community.1-calls-rc10`**: when a number is paired it still logs the whole instance (phone,
+webhook URL, token, proxy). `rc10.1` is the same code with that fixed.
 
 Base: tag `0.7.2-community.1-calls-rc9` (`0068db9`). Branch `krionix/calls-0.7.3-rc10`.
 
@@ -22,7 +25,8 @@ Base: tag `0.7.2-community.1-calls-rc9` (`0068db9`). Branch `krionix/calls-0.7.3
    - The webhook producer only logs `scheme://host`, both in the message and in the `net/http` error (which used to include
      the path and query with tokens).
    - An undecryptable message no longer dumps the whole event (phone, LID, name). It logs ID, masked chat/sender and the type.
-   - `MaskID` is applied in: the send `Recipient validated` / carousel lines, `DestinationJID` parse errors,
+   - Pairing no longer dumps the instance (phone, webhook URL, token, proxy credentials).
+   - `MaskID` is applied in: group ids (old ones contain the creator's phone), the send `Recipient validated` / carousel lines, `DestinationJID` parse errors,
      `ParseJID` without user, and the poll debug lines.
 5. **No changes to routes, fields or existing events.** The 0.7.3 changes the blocklist response (`JIDs` → `Items`); here
    **`JIDs` is kept** (phone, or LID if the phone is unknown), and `Items` and `AddressingMode` are added. `POST /user/lid`
@@ -54,13 +58,14 @@ Queue/routing key: `<instanceId>.clientoutdated`. In RabbitMQ's `AMQP_GLOBAL_EVE
 `pkg/events/webhook/webhook_redaction_test.go` and `pkg/user/service/blocklist_response_test.go`.
 
 Run against rc9 (in a separate worktree):
-- 6 of the 7 tests fail on behaviour.
+- 6 of the 8 new tests fail on behaviour.
 - The test for an unknown LID passes on both versions: it guards that nothing changes.
 - The blocklist test does not compile on rc9 (the function does not exist).
 
 ## Not verified
 
 - **Real calls** (answer, two-way audio, hang up) with the new whatsmeow: the engine uses internals in 11 places.
+- Logs written by the whatsmeow library itself (`WA_DEBUG`), and media URLs, which are still logged (signed S3 links included).
 - The real `ClientOutdated` (no way to force a 405), and resolution with a real auth DB.
 - `pkg/core/c0.go` (the license core, obfuscated) comes as-is from 0.7.3. The license gate already existed in rc9.
 

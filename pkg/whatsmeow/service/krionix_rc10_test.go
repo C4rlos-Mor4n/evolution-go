@@ -14,6 +14,7 @@ import (
 
 	instance_model "github.com/evolution-foundation/evolution-go/pkg/instance/model"
 	instance_repository "github.com/evolution-foundation/evolution-go/pkg/instance/repository"
+	"github.com/evolution-foundation/evolution-go/pkg/passkey/ceremony"
 	"github.com/patrickmn/go-cache"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -200,5 +201,44 @@ func TestRC10UndecryptableMessageLogHasNoPhone(t *testing.T) {
 	}
 	if !strings.Contains(string(logged), "3EB0UNDECRYPTABLE") {
 		t.Fatalf("log must keep the message id:\n%s", logged)
+	}
+}
+
+type pairRepo struct {
+	instance_repository.InstanceRepository
+	instance *instance_model.Instance
+}
+
+func (r *pairRepo) GetInstanceByID(string) (*instance_model.Instance, error) { return r.instance, nil }
+func (r *pairRepo) Update(*instance_model.Instance) error                    { return nil }
+
+// Pairing used to dump the whole instance: phone, webhook URL, token and proxy credentials.
+func TestRC10PairSuccessLogHasNoInstanceSecrets(t *testing.T) {
+	jid := pnJID(rc10OwnerPhone)
+	handler, _ := editHandlerFixture(t, &whatsmeow.Client{Store: &store.Device{ID: &jid}})
+	capture := &rawWebhookCapture{data: make(chan []byte, 1)}
+	handler.service = capture
+	handler.userInfoCache = cache.New(time.Minute, time.Minute)
+	handler.passkeyCeremony = ceremony.NewStore()
+	handler.instanceRepository = &pairRepo{instance: &instance_model.Instance{
+		Id: editTestInstanceID, Token: "INSTANCE-TOKEN", Proxy: "PROXY-PASSWORD",
+		Webhook: "https://example.com/hook/WEBHOOK-SECRET",
+	}}
+
+	handler.myEventHandler(&events.PairSuccess{ID: jid})
+	select {
+	case <-capture.data:
+	case <-time.After(3 * time.Second):
+		t.Fatal("no PairSuccess webhook")
+	}
+
+	logged, err := os.ReadFile(filepath.Join(handler.config.LogDirectory, editTestInstanceID, "instance.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{rc10OwnerPhone, "INSTANCE-TOKEN", "PROXY-PASSWORD", "WEBHOOK-SECRET"} {
+		if strings.Contains(string(logged), secret) {
+			t.Fatalf("pairing log leaks %q", secret)
+		}
 	}
 }

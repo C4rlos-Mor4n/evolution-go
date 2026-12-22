@@ -283,7 +283,7 @@ func (g *groupService) SetGroupName(data *SetGroupNameStruct, instance *instance
 		return errors.New("invalid group jid")
 	}
 
-	g.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Attempting to set group name for %s", instance.Id, recipient.String())
+	g.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Attempting to set group name for %s", instance.Id, utils.MaskID(recipient.String()))
 
 	err = client.SetGroupName(context.Background(), recipient, data.Name)
 	if err != nil {
@@ -311,7 +311,7 @@ func (g *groupService) SetGroupDescription(data *SetGroupDescriptionStruct, inst
 		return errors.New("invalid group jid")
 	}
 
-	g.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Attempting to set group description for %s", instance.Id, recipient.String())
+	g.loggerWrapper.GetLogger(instance.Id).LogInfo("[%s] Attempting to set group description for %s", instance.Id, utils.MaskID(recipient.String()))
 
 	// Use SetGroupTopic instead of SetGroupDescription (proper WhatsApp method)
 	// Empty strings for previousID and newID will be auto-filled by the library
